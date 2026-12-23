@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Egypt Arid Lands and 3D Smart NFT Greenhouse</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --navy: #071122;
+    --glass: rgba(11, 22, 40, 0.84);
+    --border: rgba(255, 255, 255, 0.20);
+    --teal: #10b981;
+    --cyan: #26bde2;
+    --gold: #eab308;
+    --red: #ef4444;
+    --text: #f8fafc;
+    --muted: #cbd5e1;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--navy); color: var(--text); overflow: hidden; height: 100vh; width: 100vw; }
+
+  #map-view, #scene-view {
+    position: fixed !important; top: 0; left: 0; width: 100vw !important; height: 100vh !important;
+    transition: opacity 0.55s ease;
+  }
+  #map-view { z-index: 2; opacity: 1; background: #d6b685; }
+  #scene-view { z-index: 1; opacity: 0; pointer-events: none; }
+  body.show-3d #map-view { opacity: 0; pointer-events: none; }
+  body.show-3d #scene-view { z-index: 3; opacity: 1; pointer-events: auto; }
+
+  /* Clean Top Story Banner (No hyphens, no question numbers) */
+  .story-banner {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 20;
+    background: var(--glass); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 999px;
+    padding: 9px 22px; display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.32); max-width: calc(100vw - 36px);
+  }
+  .step-badge {
+    font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px;
+    padding: 4px 11px; border-radius: 999px; background: #d4a359; color: #1c140a; white-space: nowrap;
+  }
+  .step-badge.warn { background: var(--red); color: #fff; }
+  .step-badge.ok { background: var(--teal); color: #052e16; }
+  .story-text { font-size: 13.8px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Clean Bottom Storytelling Dock */
+  .story-dock {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 20;
+    display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+    background: var(--glass); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 999px; padding: 7px 10px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+  }
+  .dock-btn {
+    border: none; background: transparent; color: var(--muted); font-size: 12.8px; font-weight: 700;
+    padding: 8px 15px; border-radius: 999px; cursor: pointer; transition: all 0.2s ease; white-space: nowrap;
+  }
+  .dock-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
+  .dock-btn.active { background: #d4a359; color: #1c140a; }
+  .dock-btn.active-warn { background: #ef4444; color: #fff; }
+  .dock-btn.active-ok { background: #10b981; color: #052e16; }
+  .dock-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+  .dock-next {
+    border: none; background: #eab308; color: #071122;
+    font-size: 12.8px; font-weight: 800; padding: 8px 16px; border-radius: 999px; cursor: pointer;
+    transition: transform 0.15s ease; white-space: nowrap;
+  }
+  .dock-next:hover { transform: scale(1.04); }
+
+  /* Right-Side Specific Parts Zoom Panel (Only in 3D Prototype Views) */
+  .parts-rail {
+    position: fixed; right: 18px; top: 50%; transform: translateY(-50%); z-index: 20;
+    display: none; flex-direction: column; gap: 7px;
+    background: var(--glass); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 16px; padding: 10px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.35); width: 176px;
+  }
+  body.show-3d .parts-rail { display: flex; }
+  .parts-hdr {
+    font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.9px;
+    color: var(--gold); padding: 2px 6px 4px; border-bottom: 1px solid var(--border);
+  }
+  .part-btn {
+    border: 1px solid transparent; background: rgba(255,255,255,0.06); color: var(--text);
+    text-align: left; font-size: 12px; font-weight: 700; padding: 8px 10px; border-radius: 10px;
+    cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; gap: 7px;
+  }
+  .part-btn:hover { background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.28); }
+  .part-btn.active { background: rgba(16, 185, 129, 0.28); border-color: #10b981; color: #ecfdf5; }
+
+  /* Map Pins */
+  .desert-pin {
+    display: inline-block; width: max-content; transform: translate(-50%, -50%);
+    background: rgba(7, 17, 34, 0.92); color: #fef08a; border: 2px solid #eab308;
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 800;
+    white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,0.55); cursor: pointer;
+  }
+  .nile-pin {
+    display: inline-block; width: max-content; transform: translate(-50%, -50%);
+    background: rgba(6, 78, 59, 0.92); color: #a7f3d0; border: 2px solid #10b981;
+    border-radius: 999px; padding: 5px 12px; font-size: 11.5px; font-weight: 800;
+    white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,0.55);
+  }
+  .leaflet-control-attribution { background: rgba(7,17,34,0.65) !important; color: #94a3b8 !important; font-size: 10px !important; }
+  .leaflet-control-attribution a { color: #cbd5e1 !important; }
+
+  /* Floating 3D Component Labels */
+  #labels-layer { position: fixed; inset: 0; pointer-events: none; z-index: 15; display: none; }
+  body.show-3d #labels-layer { display: block; }
+  .label3d {
+    position: absolute; transform: translate(-50%, -100%);
+    background: rgba(11, 22, 40, 0.88); border: 1.5px solid rgba(255,255,255,0.35);
+    color: #fff; font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 8px;
+    white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+  }
+  .label3d.warn { border-color: #ef4444; color: #fecaca; }
+  .label3d.ok { border-color: #10b981; color: #a7f3d0; }
+</style>
+</head>
+<body>
+
+<div id="map-view"></div>
+<div id="scene-view"></div>
+<div id="labels-layer"></div>
+
+<div class="story-banner">
+  <span id="step-badge" class="step-badge">Arid Egypt</span>
+  <span id="story-text" class="story-text">Egypt faces vast arid desert land with only 3.7% arable area along the Nile</span>
+</div>
+
+<!-- Professional Right-Side Part Zoom Buttons (Visible in Both Lab & Field 3D Views) -->
+<div class="parts-rail">
+  <div class="parts-hdr">Inspect Parts</div>
+  <button class="part-btn active" data-part="full">Full Prototype</button>
+  <button class="part-btn" data-part="nft">Cyclic NFT Pipe</button>
+  <button class="part-btn" data-part="sensor">Climate Sensor</button>
+  <button class="part-btn" data-part="elec">Control & Relays</button>
+  <button class="part-btn" data-part="pump">Reservoir & Solar</button>
+</div>
+
+<div class="story-dock">
+  <button class="dock-btn active" data-step="0">Arid Egypt</button>
+  <button class="dock-btn" data-step="1">Desert Site</button>
+  <button class="dock-btn" data-step="2">Lab Prototype</button>
+  <button class="dock-btn" data-step="3">Field Upgrade</button>
+  <span class="dock-sep"></span>
+  <button id="btn-next" class="dock-next">Zoom to Desert →</button>
+</div>
+
+<script>
+// =========================================================================
+// 1. REAL SATELLITE MAP OF EGYPT & CLEAN STORYTELLING CONTROLLER
+// =========================================================================
+(function initMapAndStory() {
+  const Lf = window.L;
+  let map = null;
+
+  if (Lf) {
+    map = Lf.map('map-view', { zoomControl: false, attributionControl: true }).setView([26.8, 30.8], 6);
+
+    Lf.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 18, attribution: 'Esri World Imagery' }
+    ).addTo(map);
+
+    // Clean Google Earth Hybrid labels overlay (single, crisp place names, seas & borders — zero duplicates!)
+    Lf.tileLayer(
+      'https://mt{s}.google.com/vt/lyrs=h&x={x}&y={y}&z={z}',
+      { maxZoom: 18, subdomains: ['0', '1', '2', '3'], opacity: 0.95 }
+    ).addTo(map);
+
+    function addLabelPin(lat, lng, text, cls, onClick) {
+      const icon = Lf.divIcon({ className: '', html: `<div class="${cls}">${text}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
+      const m = Lf.marker([lat, lng], { icon }).addTo(map);
+      if (onClick) m.on('click', onClick);
+      return m;
+    }
+
+    addLabelPin(30.6, 31.1, 'Nile Delta & Valley (Only 3.7% Arable)', 'nile-pin');
+    addLabelPin(25.44, 30.55, 'New Valley (High Solar Arid Site)', 'desert-pin', () => window.goToStep(1, [25.44, 30.55], 'New Valley'));
+    addLabelPin(22.95, 31.45, 'Toshka Desert (Remote LoRaWAN Site)', 'desert-pin', () => window.goToStep(1, [22.95, 31.45], 'Toshka'));
+    addLabelPin(29.65, 33.85, 'Sinai Arid Zone (Solar NFT Site)', 'desert-pin', () => window.goToStep(1, [29.65, 33.85], 'Sinai'));
+    setTimeout(() => map.invalidateSize(), 200);
+    window.addEventListener('resize', () => map && map.invalidateSize());
+  }
+
+  window.currentStep = 0;
+
+  window.goToStep = function(step, coords = [25.44, 30.55], siteName = 'New Valley') {
+    window.currentStep = step;
+    const badge = document.getElementById('step-badge');
+    const text = document.getElementById('story-text');
+    const nextBtn = document.getElementById('btn-next');
+
+    document.querySelectorAll('.dock-btn').forEach(b => b.className = 'dock-btn');
+    const activeDock = document.querySelector(`.dock-btn[data-step="${step}"]`);
+
+    if (step === 0) {
+      document.body.classList.remove('show-3d');
+      if (map) map.flyTo([26.8, 30.8], 6, { duration: 1.4 });
+      badge.className = 'step-badge';
+      badge.textContent = 'Arid Egypt';
+      text.textContent = 'Egypt faces vast arid desert land with only 3.7% arable area along the Nile';
+      if (activeDock) activeDock.classList.add('active');
+      nextBtn.textContent = 'Zoom to Desert →';
+    } else if (step === 1) {
+      document.body.classList.remove('show-3d');
+      if (map) map.flyTo(coords, 11, { duration: 1.8 });
+      badge.className = 'step-badge';
+      badge.textContent = siteName;
+      text.textContent = `${siteName} arid desert site with over 40°C heat and strong solar potential for remote farming`;
+      if (activeDock) activeDock.classList.add('active');
+      nextBtn.textContent = 'See Lab Prototype →';
+    } else if (step === 2) {
+      document.body.classList.add('show-3d');
+      badge.className = 'step-badge warn';
+      badge.textContent = 'Lab Prototype';
+      text.textContent = 'Initial setup suffers from DHT11 humidity drift and relay Back EMF spikes without soil buffering';
+      if (activeDock) activeDock.classList.add('active-warn');
+      nextBtn.textContent = 'Apply Field Upgrade →';
+    } else if (step === 3) {
+      document.body.classList.add('show-3d');
+      badge.className = 'step-badge ok';
+      badge.textContent = 'Field Upgrade';
+      text.textContent = 'Upgraded with IP65 ESP32, SHT31 PTFE sensor, solid state relays and solar panels for desert reliability';
+      if (activeDock) activeDock.classList.add('active-ok');
+      nextBtn.textContent = '↺ Restart Story';
+    }
+
+    if (typeof window.update3DScene === 'function') {
+      window.update3DScene(step);
+    }
+  };
+
+  document.querySelectorAll('.dock-btn').forEach(btn => {
+    btn.onclick = () => window.goToStep(parseInt(btn.dataset.step, 10));
+  });
+  document.getElementById('btn-next').onclick = () => window.goToStep((window.currentStep + 1) % 4);
+})();
+</script>
+
+<script type="module">
+// =========================================================================
+// 2. SUNLIT EGYPTIAN DESERT 3D SCENE + CYCLIC NFT PROTOTYPE + PART ZOOMS
+// =========================================================================
+import * as THREE from 'https://esm.sh/three@0.160.0';
+import { OrbitControls } from 'https://esm.sh/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const sceneWrap = document.getElementById('scene-view');
+const scene = new THREE.Scene();
+
+// Realistic Sunlit Egyptian Desert Sky & Warm Horizon Fog!
+scene.background = new THREE.Color(0x90c7eb);
+scene.fog = new THREE.FogExp2(0xe6d3b3, 0.0115);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 220);
+camera.position.set(5.8, 4.4, 7.6);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+sceneWrap.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.target.set(0, 1.35, 0);
+controls.maxPolarAngle = Math.PI / 2 - 0.03;
+controls.minDistance = 2.0;
+controls.maxDistance = 26.0;
+
+// --- Realistic Gradient Desert Sky Dome ---
+const skyCanvas = document.createElement('canvas');
+skyCanvas.width = 16; skyCanvas.height = 256;
+const sctx = skyCanvas.getContext('2d');
+const grad = sctx.createLinearGradient(0, 0, 0, 256);
+grad.addColorStop(0.0, '#3b82c4');   // Crisp desert blue zenith
+grad.addColorStop(0.42, '#7ec0ee');  // Mid sky
+grad.addColorStop(0.54, '#e9dcc6');  // Warm desert horizon haze
+grad.addColorStop(0.65, '#d7b47c');  // Ground bounce
+grad.addColorStop(1.0, '#c49a5d');
+sctx.fillStyle = grad;
+sctx.fillRect(0, 0, 16, 256);
+const skyTex = new THREE.CanvasTexture(skyCanvas);
+skyTex.colorSpace = THREE.SRGBColorSpace;
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(120, 32, 20),
+  new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
+);
+scene.add(skyDome);
+
+// Glowing Desert Sun Disc in Sky
+const sunDisc = new THREE.Mesh(
+  new THREE.SphereGeometry(4.2, 24, 24),
+  new THREE.MeshBasicMaterial({ color: 0xfff6d6, fog: false })
+);
+sunDisc.position.set(42, 34, -52);
+scene.add(sunDisc);
+
+// Warm Sunlight + Sky Hemisphere Light
+scene.add(new THREE.HemisphereLight(0xbbe1fa, 0xd4a96a, 0.95));
+const sunLight = new THREE.DirectionalLight(0xfff4d9, 1.85);
+sunLight.position.set(16, 22, 12);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.left = -12;
+sunLight.shadow.camera.right = 12;
+sunLight.shadow.camera.top = 12;
+sunLight.shadow.camera.bottom = -12;
+scene.add(sunLight);
+
+// --- Expansive Realistic Arid Desert Terrain with Sand Ripples & Dunes ---
+const sandCanvas = document.createElement('canvas');
+sandCanvas.width = 512; sandCanvas.height = 512;
+const tctx = sandCanvas.getContext('2d');
+tctx.fillStyle = '#d4ae74';
+tctx.fillRect(0, 0, 512, 512);
+for (let y = 0; y < 512; y += 3) {
+  const shade = 205 + Math.sin(y * 0.14) * 10 + (Math.random() - 0.5) * 8;
+  tctx.fillStyle = `rgb(${shade}, ${shade - 34}, ${shade - 84})`;
+  tctx.fillRect(0, y, 512, 3);
+}
+for (let i = 0; i < 4500; i++) {
+  tctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,244,214,0.22)' : 'rgba(145,104,52,0.18)';
+  tctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+}
+const sandTex = new THREE.CanvasTexture(sandCanvas);
+sandTex.wrapS = sandTex.wrapT = THREE.RepeatWrapping;
+sandTex.repeat.set(26, 26);
+sandTex.colorSpace = THREE.SRGBColorSpace;
+
+const terrainGeo = new THREE.PlaneGeometry(180, 180, 96, 96);
+terrainGeo.rotateX(-Math.PI / 2);
+const posAttr = terrainGeo.attributes.position;
+for (let i = 0; i < posAttr.count; i++) {
+  const x = posAttr.getX(i);
+  const z = posAttr.getZ(i);
+  const dist = Math.hypot(x, z);
+  // Keep flat pad under the greenhouse (dist < 6.5), gently rise into desert dunes further out!
+  const blend = Math.max(0, Math.min(1, (dist - 6.5) / 14.0));
+  const dune = (Math.sin(x * 0.08) * Math.cos(z * 0.07) * 2.2 + Math.sin((x + z) * 0.045) * 1.6);
+  posAttr.setY(i, blend * dune);
+}
+terrainGeo.computeVertexNormals();
+const desertGround = new THREE.Mesh(
+  terrainGeo,
+  new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.94, metalness: 0.02 })
+);
+desertGround.receiveShadow = true;
+scene.add(desertGround);
+
+// Green Oasis Ring around Field Upgrade
+const oasisHalo = new THREE.Mesh(
+  new THREE.RingGeometry(3.6, 4.5, 48),
+  new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.38 })
+);
+oasisHalo.rotation.x = -Math.PI / 2;
+oasisHalo.position.y = 0.03;
+oasisHalo.visible = false;
+scene.add(oasisHalo);
+
+// --- Materials for Exact Prototype ---
+const matFrame = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, metalness: 0.35 });
+const matBasePlate = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72 });
+const matPVC = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.08 });
+const matWater = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.15, transparent: true, opacity: 0.85 });
+const matTank = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.45 });
+const matMetal = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.22 });
+const matDarkChip = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 });
+const matLeaf = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.52 });
+
+function addBeam(parent, p1, p2, w, h, mat = matFrame) {
+  const v1 = new THREE.Vector3(...p1);
+  const v2 = new THREE.Vector3(...p2);
+  const len = v1.distanceTo(v2);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, len, h), mat);
+  mesh.position.copy(v1).add(v2).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v2.clone().sub(v1).normalize());
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+const FRAME_L = 5.2, FRAME_W = 3.8, H_WALL = 2.0, H_RIDGE = 3.35;
+const hx = FRAME_L / 2, hz = FRAME_W / 2;
+
+const floorPlate = new THREE.Mesh(new THREE.BoxGeometry(FRAME_L + 0.7, 0.08, FRAME_W + 0.7), matBasePlate);
+floorPlate.position.y = 0.04;
+floorPlate.receiveShadow = true;
+scene.add(floorPlate);
+
+addBeam(scene, [-hx, 0.16, -hz], [hx, 0.16, -hz], 0.20, 0.20);
+addBeam(scene, [-hx, 0.16,  hz], [hx, 0.16,  hz], 0.20, 0.20);
+addBeam(scene, [-hx, 0.16, -hz], [-hx, 0.16, hz], 0.20, 0.20);
+addBeam(scene, [ hx, 0.16, -hz], [ hx, 0.16, hz], 0.20, 0.20);
+
+[[-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]].forEach(([x, z]) => {
+  addBeam(scene, [x, 0.16, z], [x, H_WALL, z], 0.20, 0.20);
+});
+
+addBeam(scene, [-hx, H_WALL, -hz], [-hx, H_RIDGE, 0], 0.18, 0.18);
+addBeam(scene, [-hx, H_WALL,  hz], [-hx, H_RIDGE, 0], 0.18, 0.18);
+addBeam(scene, [ hx, H_WALL, -hz], [ hx, H_RIDGE, 0], 0.18, 0.18);
+addBeam(scene, [ hx, H_WALL,  hz], [ hx, H_RIDGE, 0], 0.18, 0.18);
+addBeam(scene, [-hx, H_RIDGE, 0], [hx, H_RIDGE, 0], 0.18, 0.18);
+
+[-1.05, 1.05].forEach(xPos => {
+  addBeam(scene, [xPos, 0.16, -0.58], [xPos, 1.24, -0.58], 0.15, 0.15);
+  addBeam(scene, [xPos, 0.16,  0.58], [xPos, 1.24,  0.58], 0.15, 0.15);
+  addBeam(scene, [xPos, 1.20, -0.62], [xPos, 1.20,  0.62], 0.15, 0.15);
+});
+
+// Cyclic 4-inch Cylindrical PVC NFT Pipe + Closed-Loop Return Drain
+const pipeLen = 3.55;
+const pipeRadius = 0.34;
+const nftPipe = new THREE.Mesh(new THREE.CylinderGeometry(pipeRadius, pipeRadius, pipeLen, 32), matPVC);
+nftPipe.rotation.z = Math.PI / 2;
+nftPipe.position.set(-0.25, 1.54, 0);
+nftPipe.castShadow = true;
+scene.add(nftPipe);
+
+[-0.25 - pipeLen / 2, -0.25 + pipeLen / 2].forEach(ex => {
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(pipeRadius, 24, 16), matPVC);
+  cap.scale.set(0.35, 1, 1);
+  cap.position.set(ex, 1.54, 0);
+  scene.add(cap);
+});
+
+[-1.25, -0.25, 0.75].forEach(px => {
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.16, 0.14, 24), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+  cup.position.set(px, 1.86, 0);
+  scene.add(cup);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.44, 8), matLeaf);
+  stem.position.set(px, 2.08, 0);
+  scene.add(stem);
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2;
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), matLeaf);
+    leaf.scale.set(1.4, 0.35, 0.8);
+    leaf.position.set(px + Math.cos(ang) * 0.16, 2.06 + (i % 2) * 0.14, Math.sin(ang) * 0.16);
+    leaf.rotation.y = -ang;
+    leaf.castShadow = true;
+    scene.add(leaf);
+  }
+});
+
+const tankMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.92, 32), matTank);
+tankMesh.position.set(1.92, 0.54, 0.12);
+tankMesh.castShadow = true;
+scene.add(tankMesh);
+const tankWater = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.72, 32), matWater);
+tankWater.position.set(1.92, 0.58, 0.12);
+scene.add(tankWater);
+
+const feedCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(1.92, 0.88, 0.12),
+  new THREE.Vector3(1.92, 1.54, 0.12),
+  new THREE.Vector3(1.52, 1.54, 0.0),
+]);
+scene.add(new THREE.Mesh(new THREE.TubeGeometry(feedCurve, 20, 0.075, 16, false), matPVC));
+
+const returnCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-2.02, 1.46, 0.0),
+  new THREE.Vector3(-2.12, 0.92, -0.18),
+  new THREE.Vector3(-0.20, 0.78, -0.22),
+  new THREE.Vector3(1.55, 0.74, -0.05),
+  new THREE.Vector3(1.88, 0.68, 0.10),
+]);
+scene.add(new THREE.Mesh(
+  new THREE.TubeGeometry(returnCurve, 36, 0.065, 16, false),
+  new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65, roughness: 0.15 })
+));
+
+const cycleCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(1.92, 0.85, 0.12),
+  new THREE.Vector3(1.92, 1.54, 0.12),
+  new THREE.Vector3(1.45, 1.54, 0.0),
+  new THREE.Vector3(-0.25, 1.54, 0.0),
+  new THREE.Vector3(-2.02, 1.46, 0.0),
+  new THREE.Vector3(-2.12, 0.92, -0.18),
+  new THREE.Vector3(-0.20, 0.78, -0.22),
+  new THREE.Vector3(1.55, 0.74, -0.05),
+], true);
+
+const cycleDrops = [];
+for (let i = 0; i < 16; i++) {
+  const drop = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), new THREE.MeshBasicMaterial({ color: 0x0284c7 }));
+  scene.add(drop);
+  cycleDrops.push({ mesh: drop, t: i / 16 });
+}
+
+const elecPad = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.06, 1.15), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+elecPad.position.set(-1.35, 0.11, 0.95);
+scene.add(elecPad);
+
+// Helper: High-resolution PCB silkscreen texture generator
+function makePcbTex(bg, title, subtitle, accent = '#ffffff') {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 340;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 340);
+  // Copper traces
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 3;
+  for (let i = 0; i < 14; i++) {
+    ctx.beginPath();
+    ctx.moveTo(30 + i * 32, 20);
+    ctx.lineTo(30 + i * 32, 120 + (i % 3) * 40);
+    ctx.lineTo(70 + i * 30, 290);
+    ctx.stroke();
+  }
+  // Gold solder pads along edges
+  ctx.fillStyle = '#eab308';
+  for (let i = 0; i < 16; i++) {
+    ctx.beginPath(); ctx.arc(46 + i * 28, 22, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(46 + i * 28, 318, 5.5, 0, Math.PI * 2); ctx.fill();
+  }
+  // Silkscreen border & text
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 3;
+  ctx.strokeRect(10, 10, 492, 320);
+  ctx.fillStyle = accent; ctx.font = 'bold 34px sans-serif';
+  ctx.fillText(title, 34, 96);
+  ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.font = 'bold 20px monospace';
+  ctx.fillText(subtitle, 34, 130);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const matGold = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.9, roughness: 0.22 });
+const matGreenTerm = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.4 });
+const matBlackPlastic = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.45 });
+
+// =========================================================================
+// REALISTIC 3D LAB PROTOTYPE ELECTRONICS (Arduino UNO + 2-Ch Songle Relay + DHT11)
+// =========================================================================
+const groupBefore = new THREE.Group();
+scene.add(groupBefore);
+
+// 1. Realistic Arduino UNO R3 Board
+const unoGroup = new THREE.Group();
+unoGroup.position.set(-1.68, 0.16, 0.95);
+groupBefore.add(unoGroup);
+
+const unoTex = makePcbTex('#00748c', 'ARDUINO UNO', 'ATmega328P • REV 3');
+const unoPcb = new THREE.Mesh(
+  new THREE.BoxGeometry(0.84, 0.04, 0.58),
+  [new THREE.MeshStandardMaterial({ color: 0x006073 }), new THREE.MeshStandardMaterial({ color: 0x006073 }),
+   new THREE.MeshStandardMaterial({ map: unoTex, roughness: 0.38 }), new THREE.MeshStandardMaterial({ color: 0x005263 }),
+   new THREE.MeshStandardMaterial({ color: 0x006073 }), new THREE.MeshStandardMaterial({ color: 0x006073 })]
+);
+unoPcb.castShadow = true;
+unoGroup.add(unoPcb);
+
+// USB-B Metallic Port & Black DC Barrel Jack
+const unoUsb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.13, 0.15), matMetal);
+unoUsb.position.set(-0.36, 0.085, -0.14);
+unoGroup.add(unoUsb);
+const unoJack = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.12), matBlackPlastic);
+unoJack.position.set(-0.36, 0.075, 0.16);
+unoGroup.add(unoJack);
+
+// 28-pin ATmega328P DIP Microcontroller IC with Silver Legs
+const unoIc = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.055, 0.11), matBlackPlastic);
+unoIc.position.set(0.10, 0.048, 0.06);
+unoGroup.add(unoIc);
+for (let i = 0; i < 12; i++) {
+  const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.04, 0.015), matMetal);
+  leg1.position.set(-0.08 + i * 0.032, 0.03, 0.12);
+  unoGroup.add(leg1);
+  const leg2 = leg1.clone(); leg2.position.z = 0.00; unoGroup.add(leg2);
+}
+
+// Black Female Pin Header Strips (Top & Bottom edges)
+const hdrTop = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.085, 0.045), matBlackPlastic);
+hdrTop.position.set(0.06, 0.062, -0.245); unoGroup.add(hdrTop);
+const hdrBot = hdrTop.clone(); hdrBot.position.z = 0.245; unoGroup.add(hdrBot);
+
+// Silver Crystal Oscillator, Red Reset Button & Power LED
+const crystal = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.035, 0.035), matMetal);
+crystal.position.set(-0.14, 0.038, 0.02); unoGroup.add(crystal);
+const rstBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.04, 12), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+rstBtn.position.set(-0.28, 0.04, -0.22); unoGroup.add(rstBtn);
+const unoLed = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+unoLed.position.set(0.28, 0.035, -0.09); unoGroup.add(unoLed);
+
+// 2. Realistic 2-Channel Blue Songle Mechanical Relay Module
+const relayGroup = new THREE.Group();
+relayGroup.position.set(-0.90, 0.16, 0.95);
+groupBefore.add(relayGroup);
+
+const relayPcb = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.035, 0.56), new THREE.MeshStandardMaterial({ color: 0x0f2942, roughness: 0.45 }));
+relayPcb.castShadow = true;
+relayGroup.add(relayPcb);
+
+const relayTopTex = makePcbTex('#1d4ed8', 'SONGLE', 'SRD-05VDC-SL-C 10A', '#ffffff');
+[-0.13, 0.13].forEach(rz => {
+  const cube = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.20, 0.21),
+    [new THREE.MeshStandardMaterial({ color: 0x1e40af }), new THREE.MeshStandardMaterial({ color: 0x1e40af }),
+     new THREE.MeshStandardMaterial({ map: relayTopTex, roughness: 0.3 }), new THREE.MeshStandardMaterial({ color: 0x1e3a8a }),
+     new THREE.MeshStandardMaterial({ color: 0x1e40af }), new THREE.MeshStandardMaterial({ color: 0x1e40af })]
+  );
+  cube.position.set(-0.04, 0.118, rz);
+  cube.castShadow = true;
+  relayGroup.add(cube);
+
+  // Green 3-pin Screw Terminal Block with Silver Screws
+  const term = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.20), matGreenTerm);
+  term.position.set(0.21, 0.078, rz);
+  relayGroup.add(term);
+  [-0.06, 0, 0.06].forEach(sz => {
+    const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.015, 10), matMetal);
+    screw.position.set(0.21, 0.142, rz + sz);
+    relayGroup.add(screw);
+  });
+
+  // Status LED
+  const rLed = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+  rLed.position.set(-0.22, 0.03, rz);
+  relayGroup.add(rLed);
+});
+
+// 3. Realistic DHT11 Sensor (Perforated Blue Grid + Mini PCB + 3 Pins)
+const dhtGroup = new THREE.Group();
+dhtGroup.position.set(-0.25, 2.52, -0.58);
+groupBefore.add(dhtGroup);
+const dhtTex = makePcbTex('#2563eb', 'DHT11', '±5% RH', '#dbeafe');
+const dhtBody = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.12), new THREE.MeshStandardMaterial({ map: dhtTex, roughness: 0.35 }));
+dhtGroup.add(dhtBody);
+const dhtPcb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.03), new THREE.MeshStandardMaterial({ color: 0x1e3a8a }));
+dhtPcb.position.set(0, -0.04, -0.07);
+dhtGroup.add(dhtPcb);
+[-0.07, 0, 0.07].forEach(px => {
+  const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.12, 8), matMetal);
+  pin.position.set(px, -0.26, -0.05);
+  dhtGroup.add(pin);
+});
+
+// Unisolated red power wire + Spark & Back-EMF Pulse
+addBeam(groupBefore, [1.92, 0.55, 0.45], [-0.69, 0.24, 0.95], 0.035, 0.035, new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+addBeam(groupBefore, [-1.18, 0.20, 0.95], [-1.30, 0.20, 0.95], 0.035, 0.035, new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+
+const sparkMat = new THREE.MeshBasicMaterial({ color: 0xff9900, transparent: true, opacity: 0 });
+const sparkMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), sparkMat);
+sparkMesh.position.set(-0.90, 0.46, 0.95);
+groupBefore.add(sparkMesh);
+const sparkLight = new THREE.PointLight(0xff6600, 0, 6);
+sparkLight.position.set(-0.90, 0.54, 0.95);
+groupBefore.add(sparkLight);
+const emfPulseMat = new THREE.MeshBasicMaterial({ color: 0xdc2626, transparent: true, opacity: 0 });
+const emfPulse = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 12), emfPulseMat);
+emfPulse.position.set(-0.92, 0.24, 0.95);
+groupBefore.add(emfPulse);
+
+// =========================================================================
+// REALISTIC 3D FIELD UPGRADE ELECTRONICS (IP65 Box + ESP32 + 4-Ch SSR + SHT31)
+// =========================================================================
+const groupAfter = new THREE.Group();
+groupAfter.visible = false;
+scene.add(groupAfter);
+
+// Translucent IP65 Waterproof Box with Corner Screws & Gasket Rim
+const ip65 = new THREE.Mesh(
+  new THREE.BoxGeometry(1.56, 0.46, 1.04),
+  new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.24, roughness: 0.12 })
+);
+ip65.position.set(-1.35, 0.37, 0.95);
+groupAfter.add(ip65);
+const ip65Edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.56, 0.46, 1.04)), new THREE.LineBasicMaterial({ color: 0x059669 }));
+ip65Edge.position.copy(ip65.position);
+groupAfter.add(ip65Edge);
+[[-0.72, -0.46], [0.72, -0.46], [-0.72, 0.46], [0.72, 0.46]].forEach(([cx, cz]) => {
+  const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.04, 10), matMetal);
+  bolt.position.set(-1.35 + cx, 0.60, 0.95 + cz);
+  groupAfter.add(bolt);
+});
+
+// 1. Realistic ESP32 DevKit Board (Matte Black PCB + Silver RF Shield + Wi-Fi Antenna + Gold Pins)
+const espGroup = new THREE.Group();
+espGroup.position.set(-1.72, 0.18, 0.95);
+groupAfter.add(espGroup);
+
+const espPcbTex = makePcbTex('#18181b', 'ESP32', 'Wi-Fi • LoRaWAN', '#10b981');
+const espPcb = new THREE.Mesh(
+  new THREE.BoxGeometry(0.72, 0.035, 0.38),
+  [matBlackPlastic, matBlackPlastic, new THREE.MeshStandardMaterial({ map: espPcbTex, roughness: 0.35 }),
+   matBlackPlastic, matBlackPlastic, matBlackPlastic]
+);
+espGroup.add(espPcb);
+
+// Brushed Metal ESP-WROOM-32 RF Shield Can
+const espCan = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.055, 0.24), matMetal);
+espCan.position.set(-0.14, 0.045, 0);
+espGroup.add(espCan);
+// Gold PCB Meander Wi-Fi Antenna at left tip
+const espAnt = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.01, 0.22), matGold);
+espAnt.position.set(-0.31, 0.022, 0);
+espGroup.add(espAnt);
+// Micro-USB Port + EN/BOOT Buttons + Gold Pin Rows + Emerald LED
+const espUsb = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.045, 0.11), matMetal);
+espUsb.position.set(0.34, 0.04, 0); espGroup.add(espUsb);
+[-0.16, 0.16].forEach(pz => {
+  for (let i = 0; i < 12; i++) {
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 6), matGold);
+    pin.position.set(-0.24 + i * 0.046, 0.042, pz);
+    espGroup.add(pin);
+  }
+});
+const espLed = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), new THREE.MeshBasicMaterial({ color: 0x10b981 }));
+espLed.position.set(0.20, 0.035, -0.06); espGroup.add(espLed);
+
+// 2. Realistic 4-Channel Opto-Isolated Solid State Relay (SSR) Module
+const ssrGroup = new THREE.Group();
+ssrGroup.position.set(-0.96, 0.18, 0.95);
+groupAfter.add(ssrGroup);
+
+const ssrPcb = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.035, 0.72), new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.35 }));
+ssrGroup.add(ssrPcb);
+const ssrTopTex = makePcbTex('#111827', 'OMRON SSR', 'G3MB-202P', '#34d399');
+for (let i = 0; i < 4; i++) {
+  const sz = -0.24 + i * 0.16;
+  const ssrBlock = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.15, 0.12),
+    [matBlackPlastic, matBlackPlastic, new THREE.MeshStandardMaterial({ map: ssrTopTex, roughness: 0.25 }),
+     matBlackPlastic, matBlackPlastic, matBlackPlastic]
+  );
+  ssrBlock.position.set(-0.04, 0.092, sz);
+  ssrGroup.add(ssrBlock);
+  // Green Output Terminal + Silver Screws
+  const sterm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.10, 0.12), matGreenTerm);
+  sterm.position.set(0.22, 0.068, sz);
+  ssrGroup.add(sterm);
+  const sscrew = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.015, 10), matMetal);
+  sscrew.position.set(0.22, 0.122, sz);
+  ssrGroup.add(sscrew);
+  // Glowing Emerald Optical Isolation LED
+  const sled = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), new THREE.MeshBasicMaterial({ color: 0x10b981 }));
+  sled.position.set(-0.24, 0.032, sz);
+  ssrGroup.add(sled);
+}
+// Isolated Teal Power Conduit
+addBeam(groupAfter, [1.92, 0.55, 0.45], [-0.66, 0.24, 0.95], 0.035, 0.035, new THREE.MeshStandardMaterial({ color: 0x10b981 }));
+
+// 3. Realistic Sensirion SHT31 Stainless Industrial Probe + Porous White PTFE Cap
+const shtGroup = new THREE.Group();
+shtGroup.position.set(-0.25, 2.48, -0.58);
+groupAfter.add(shtGroup);
+const shtBody = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.30, 24), matMetal);
+shtGroup.add(shtBody);
+const shtCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 24), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.3 }));
+shtCollar.position.y = 0.14;
+shtGroup.add(shtCollar);
+const ptfeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.22, 24), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 }));
+ptfeCap.position.y = 0.27;
+shtGroup.add(ptfeCap);
+const shtCable = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 12), matBlackPlastic);
+shtCable.position.y = -0.24;
+shtGroup.add(shtCable);
+
+// 2× Rooftop Solar PV Panels
+const roofAngle = Math.atan2(H_RIDGE - H_WALL, hz);
+const matPV = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.65, roughness: 0.2 });
+[-1.05, 1.05].forEach(px => {
+  const pv = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.06, 1.45), matPV);
+  pv.position.set(px, (H_WALL + H_RIDGE) / 2 + 0.14, -hz / 2);
+  pv.rotation.x = -roofAngle;
+  pv.castShadow = true;
+  groupAfter.add(pv);
+  const pvB = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.75, 0.06, 1.45)), new THREE.LineBasicMaterial({ color: 0x38bdf8 }));
+  pvB.position.copy(pv.position); pvB.rotation.copy(pv.rotation);
+  groupAfter.add(pvB);
+});
+
+// Exhaust Fan
+const fanHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.16, 20), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+fanHousing.rotation.z = Math.PI / 2;
+fanHousing.position.set(-hx - 0.04, 1.55, 0);
+groupAfter.add(fanHousing);
+const fanBlades = new THREE.Group();
+fanBlades.position.set(-hx - 0.06, 1.55, 0);
+for (let i = 0; i < 4; i++) {
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.36, 0.12), matMetal);
+  blade.rotation.x = (i * Math.PI) / 2;
+  blade.position.y = Math.cos(blade.rotation.x) * 0.16;
+  blade.position.z = Math.sin(blade.rotation.x) * 0.16;
+  fanBlades.add(blade);
+}
+groupAfter.add(fanBlades);
+
+// Plastic Cover + 60% Shade Net
+const coverGroup = new THREE.Group();
+groupAfter.add(coverGroup);
+const matPlastic = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.20, side: THREE.DoubleSide });
+const roofLen = Math.hypot(H_RIDGE - H_WALL, hz);
+[-1, 1].forEach(side => {
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(FRAME_L, roofLen), matPlastic);
+  pane.position.set(0, (H_WALL + H_RIDGE) / 2, side * hz / 2);
+  pane.rotation.x = side * (Math.PI / 2 - roofAngle);
+  coverGroup.add(pane);
+});
+const matShade = new THREE.MeshBasicMaterial({ color: 0x065f46, transparent: true, opacity: 0.16, side: THREE.DoubleSide });
+[-hz, hz].forEach(zPos => {
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(FRAME_L, H_WALL - 0.14), matShade);
+  wall.position.set(0, H_WALL / 2 + 0.07, zPos);
+  coverGroup.add(wall);
+});
+
+const mistCount = 85;
+const mistGeo = new THREE.BufferGeometry();
+const mistPos = new Float32Array(mistCount * 3);
+for (let i = 0; i < mistCount; i++) {
+  mistPos[i * 3] = (Math.random() - 0.5) * 3.8;
+  mistPos[i * 3 + 1] = 1.65 + Math.random() * 1.25;
+  mistPos[i * 3 + 2] = (Math.random() - 0.5) * 1.8;
+}
+mistGeo.setAttribute('position', new THREE.BufferAttribute(mistPos, 3));
+scene.add(new THREE.Points(mistGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.07, transparent: true, opacity: 0.55 })));
+
+// Clean Floating 3D Component Labels (No hyphens)
+const labelsLayer = document.getElementById('labels-layer');
+const labelDefs = [
+  { id: 'lbl-elec', pos: new THREE.Vector3(-1.35, 0.94, 0.95) },
+  { id: 'lbl-sensor', pos: new THREE.Vector3(-0.25, 2.95, -0.58) },
+  { id: 'lbl-nft', pos: new THREE.Vector3(-0.25, 2.38, 0.35) },
+  { id: 'lbl-pump', pos: new THREE.Vector3(1.92, 1.75, 0.15) },
+];
+const labelEls = {};
+labelDefs.forEach(d => {
+  const el = document.createElement('div');
+  el.className = 'label3d';
+  labelsLayer.appendChild(el);
+  labelEls[d.id] = el;
+});
+
+// Specific Part Camera Zoom Presets (Right-Side Panel)
+const partCameras = {
+  full:   { pos: new THREE.Vector3(5.8, 4.4, 7.6), target: new THREE.Vector3(0.0, 1.35, 0.0) },
+  nft:    { pos: new THREE.Vector3(0.2, 2.7, 3.6), target: new THREE.Vector3(-0.25, 1.55, 0.0) },
+  sensor: { pos: new THREE.Vector3(0.9, 3.0, 1.8), target: new THREE.Vector3(-0.25, 2.48, -0.58) },
+  elec:   { pos: new THREE.Vector3(-2.6, 1.8, 3.1), target: new THREE.Vector3(-1.35, 0.35, 0.95) },
+  pump:   { pos: new THREE.Vector3(4.2, 3.2, 3.4), target: new THREE.Vector3(1.25, 1.55, -0.35) },
+};
+
+let showCover = true;
+let spikeTimer = 0;
+let targetCamPos = null, targetLookAt = null;
+
+function focusPart(partKey) {
+  const p = partCameras[partKey];
+  if (!p) return;
+  targetCamPos = p.pos.clone();
+  targetLookAt = p.target.clone();
+  document.querySelectorAll('.part-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.querySelector(`.part-btn[data-part="${partKey}"]`);
+  if (btn) btn.classList.add('active');
+}
+
+document.querySelectorAll('.part-btn').forEach(btn => {
+  btn.onclick = () => focusPart(btn.dataset.part);
+});
+
+window.update3DScene = function(step) {
+  if (step === 2) {
+    groupBefore.visible = true;
+    groupAfter.visible = false;
+    oasisHalo.visible = false;
+    spikeTimer = 1.0;
+    focusPart('full');
+    labelEls['lbl-elec'].textContent = 'Arduino UNO & Mechanical Relay (Back EMF Arc)';
+    labelEls['lbl-elec'].className = 'label3d warn';
+    labelEls['lbl-sensor'].textContent = 'DHT11 Sensor (Humidity Drift)';
+    labelEls['lbl-sensor'].className = 'label3d warn';
+    labelEls['lbl-nft'].textContent = 'Cyclic PVC NFT Pipe (No Soil Buffer)';
+    labelEls['lbl-nft'].className = 'label3d ok';
+    labelEls['lbl-pump'].textContent = 'Reservoir & 0.5 HP Pump';
+    labelEls['lbl-pump'].className = 'label3d';
+  } else if (step === 3) {
+    groupBefore.visible = false;
+    groupAfter.visible = true;
+    coverGroup.visible = showCover;
+    oasisHalo.visible = true;
+    focusPart('full');
+    labelEls['lbl-elec'].textContent = 'IP65 Box: ESP32 & Solid State Relays';
+    labelEls['lbl-elec'].className = 'label3d ok';
+    labelEls['lbl-sensor'].textContent = 'Sensirion SHT31 & PTFE Filter Cap';
+    labelEls['lbl-sensor'].className = 'label3d ok';
+    labelEls['lbl-nft'].textContent = 'Cyclic NFT Pipe (86.6% Water Saved)';
+    labelEls['lbl-nft'].className = 'label3d ok';
+    labelEls['lbl-pump'].textContent = 'Closed Loop Reservoir & Solar PV';
+    labelEls['lbl-pump'].className = 'label3d ok';
+  }
+};
+
+setInterval(() => { if (window.currentStep === 2) spikeTimer = 1.0; }, 3800);
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  if (targetCamPos && targetLookAt) {
+    camera.position.lerp(targetCamPos, 0.07);
+    controls.target.lerp(targetLookAt, 0.07);
+    if (camera.position.distanceTo(targetCamPos) < 0.05) { targetCamPos = null; targetLookAt = null; }
+  }
+  controls.update();
+
+  cycleDrops.forEach(d => {
+    d.t = (d.t + 0.0045) % 1;
+    d.mesh.position.copy(cycleCurve.getPointAt(d.t));
+  });
+  fanBlades.rotation.x += 0.16;
+
+  const pArr = mistGeo.attributes.position.array;
+  for (let i = 0; i < mistCount; i++) {
+    pArr[i * 3 + 1] += 0.006;
+    if (pArr[i * 3 + 1] > 2.95) pArr[i * 3 + 1] = 1.65;
+  }
+  mistGeo.attributes.position.needsUpdate = true;
+
+  if (spikeTimer > 0 && window.currentStep === 2) {
+    spikeTimer = Math.max(0, spikeTimer - 0.024);
+    sparkMat.opacity = spikeTimer; sparkMesh.rotation.y += 0.3; sparkLight.intensity = spikeTimer * 6;
+    emfPulseMat.opacity = spikeTimer; emfPulse.position.x = -0.92 - (1 - spikeTimer) * 0.76;
+  } else {
+    sparkMat.opacity = 0; sparkLight.intensity = 0; emfPulseMat.opacity = 0;
+  }
+
+  if (window.currentStep >= 2) {
+    labelDefs.forEach(d => {
+      const v = d.pos.clone().project(camera);
+      const el = labelEls[d.id];
+      el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
+      el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
+      el.style.display = v.z < 1 ? 'block' : 'none';
+    });
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
